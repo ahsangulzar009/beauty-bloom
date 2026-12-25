@@ -4,4 +4,5 @@ export const env = {
 
   clientUrl: process.env.CLIENT_URL,
   adminUrl: process.env.ADMIN_URL,
+  internalApiKey: process.env.INTERNAL_API_KEY
 }

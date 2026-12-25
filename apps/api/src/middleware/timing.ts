@@ -24,7 +24,7 @@ export function timingMiddleware(req: Request, res: Response, next: NextFunction
       `db;dur=${dbMs.toFixed(1)};desc="${timing.queries}", app:dur=${appMs.toFixed(1)}, total;dur=${totalMs.toFixed(1)}`
     );
     res.setHeader("X-Response-Time", `${totalMs.toFixed(1)}ms`);
-    res.setHeader("X-DB-Queries", String(timing.queries))
+    res.setHeader("X-Db-Queries", String(timing.queries))
   }
 
   const originalSend = res.send.bind(res)
