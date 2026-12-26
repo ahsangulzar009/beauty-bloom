@@ -10,11 +10,41 @@ type CustomError = Error & {
 }
 
 
+type DbError = { status: number; code: string; message: string };
+
+function mapDbError(err: Error): DbError | null {
+  const source = err.cause instanceof Error ? err.cause : err;
+  const pgCode = "code" in source ? String(source.code) : "";
+
+  switch (pgCode) {
+    case "23505":
+      return { status: 409, code: "duplicate", message: "This record already exists" };
+    case "23503":
+      return { status: 409, code: "reference_conflict", message: "A related record is missing or still in use" };
+    case "23502":
+      return { status: 400, code: "missing_field", message: "A required field is missing" };
+    case "23514":
+      return { status: 400, code: "invalid_value", message: "A value is not allowed" };
+    case "22P02":
+      return { status: 400, code: "invalid_format", message: "A value has the wrong format" };
+    case "22001":
+      return { status: 400, code: "value_too_long", message: "A value is too long" };
+  }
+
+  const unavailable = ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "28P01", "53300", "57P01"];
+  if (unavailable.includes(pgCode) || /connection terminated|timeout exceeded when trying to connect/i.test(source.message)) {
+    return { status: 503, code: "db_unavailable", message: "Database is not available, try again shortly" };
+  }
+
+  return null;
+}
+
 export function errorHandler(err: CustomError, req: Request, res: Response, _next: NextFunction) {
   let statusCode = res.statusCode && res.statusCode !== 200 ? res.statusCode : (err.statusCode ?? err.status ?? 500)
   let message = err.message || "Something went wrong"
   let code = "error"
   let hint: string | undefined = undefined
+  const dbError = mapDbError(err);
 
   if (err.type === "entity.parse.failed") {
     statusCode = 400
@@ -24,6 +54,10 @@ export function errorHandler(err: CustomError, req: Request, res: Response, _nex
     statusCode = 413
     code = "too_large"
     message = "The request body is too large (limit 2 MB)"
+  } else if (dbError) {
+    statusCode = dbError.status
+    code = dbError.code
+    message = dbError.message
   } else if (statusCode === 500) {
     code = "server_error"
   } else if (statusCode === 401) {

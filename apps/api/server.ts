@@ -11,6 +11,8 @@ import hpp from "hpp";
 import { rateLimit } from "express-rate-limit";
 import { isTrustedFrontend, limiterKey } from "@/utils/trustedFrontend.js";
 import { botGuard } from "@/middleware/botGuard.js";
+import { checkDatabase, closeDatabase, connectDatabase } from "@/config/database.js";
+import { requestTimeout } from "@/middleware/requestTimeout.js";
 
 const app = express()
 
@@ -33,8 +35,8 @@ app.use(compression())
 const allowedOrigins = [
   env.adminUrl,
   env.clientUrl,
-  process.env.PRODUCTION_ADMIN_URL,
-  process.env.PRODUCTION_CLIENT_URL,
+  env.prodAdminUrl,
+  env.prodClientUrl,
 ].filter(Boolean) as string[]
 
 app.use(
@@ -60,6 +62,7 @@ app.use(express.urlencoded({ limit: '2mb', extended: true }))
 app.use(requestId)
 app.use("/api", botGuard)
 app.use("/api", timingMiddleware)
+app.use(requestTimeout())
 app.use(hpp())
 
 const apiLimiter = rateLimit({
@@ -86,24 +89,37 @@ const apiLimiter = rateLimit({
 })
 app.use("/api", apiLimiter)
 
-app.get("/api/health", (_req: express.Request, res: express.Response) => {
-  res.status(200).json({
-    ok: true,
-    status: "healthy",
+app.get("/api/health", async (_req: express.Request, res: express.Response) => {
+  const db = await checkDatabase();
+  const ok = db === "connected";
+
+  res.status(ok ? 200 : 503).json({
+    ok,
+    status: ok ? "healthy" : "degraded",
+    db,
     version: API_VERSION,
     features: API_FEATURES,
     uptime: Math.round(process.uptime()),
     environment: env.nodeEnv,
     timestamp: new Date().toISOString()
-  })
-})
+  });
+});
 
 app.use("/api", notFoundHandler)
 app.use(errorHandler)
 
 const PORT = process.env.PORT
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server running in ${env.nodeEnv} mode on port ${PORT} (build ${API_VERSION})`)
+   void connectDatabase();
 })
+async function shutdown() {
+  server.close(async () => {
+    await closeDatabase();
+    process.exit(0);
+  });
+}
+process.on("SIGINT", shutdown); 
+process.on("SIGTERM", shutdown);
 
 export default app
