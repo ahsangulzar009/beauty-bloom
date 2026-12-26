@@ -14,7 +14,7 @@ const dropped = (err: Error) => {
   console.error("[DB] Connection dropped:", err.message);
 };
 
-export const pool = new Pool({
+const pool = new Pool({
   connectionString: env.databaseUrl,
   connectionTimeoutMillis: 10_000,
   idleTimeoutMillis: 5 * 60_000,

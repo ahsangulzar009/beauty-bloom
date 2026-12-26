@@ -11,7 +11,6 @@ type CustomError = Error & {
 
 
 type DbError = { status: number; code: string; message: string };
-
 function mapDbError(err: Error): DbError | null {
   const source = err.cause instanceof Error ? err.cause : err;
   const pgCode = "code" in source ? String(source.code) : "";
