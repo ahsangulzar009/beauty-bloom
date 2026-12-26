@@ -1,9 +1,9 @@
 import { EMPLOYEE_ROLES, ROLES } from "@/config/roles.js";
 import { sql } from "drizzle-orm";
-import { AnyPgColumn, boolean, char, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { AnyPgColumn, boolean, check, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { AUTH_PROVIDERS, GENDERS } from "./vocab.js";
 import { at, citext, createdAt, id, legacyId, oneOf, timestamps } from "./column.js";
-import e from "cors";
+
 
 
 export const users = pgTable(
